@@ -51,7 +51,7 @@ func (h *Home) sessionSummaryFor(inst *session.Instance, state sessionRenderStat
 			prompt = state.latestPrompt
 		}
 		s.prompt = promptSubtitle(prompt)
-	case state.tool == "opencode":
+	case session.CanonicalToolName(state.tool) == "opencode":
 		s.stepLabel, s.step = "todo", oneLine(h.liveTodos[inst.ID])
 		s.prompt = promptSubtitle(h.livePrompts[inst.ID])
 	}

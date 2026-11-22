@@ -710,7 +710,7 @@ func initStyles() {
 		"aider":    lipgloss.NewStyle().Foreground(ColorRed),
 		"cursor":   lipgloss.NewStyle().Foreground(ColorAccent),
 		"shell":    lipgloss.NewStyle().Foreground(ColorText),
-		"opencode": lipgloss.NewStyle().Foreground(ColorText),
+		"opencode": lipgloss.NewStyle().Foreground(ColorAccent),
 		"crush":    lipgloss.NewStyle().Foreground(ColorPurple),
 		"muse":     lipgloss.NewStyle().Foreground(ColorGreen),
 	}
@@ -815,6 +815,7 @@ func paletteColor(value string) (lipgloss.Color, bool) {
 // color helper no render path called).
 // Read-locked to protect against concurrent map access during live theme switches.
 func GetToolStyle(tool string) lipgloss.Style {
+	tool = session.CanonicalToolName(tool)
 	themeMu.RLock()
 	defer themeMu.RUnlock()
 	if c, ok := paletteColor(session.ToolColorFor(tool)); ok {

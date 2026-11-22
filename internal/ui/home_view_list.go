@@ -1048,7 +1048,8 @@ func (h *Home) renderRemoteSessionItemAtWidth(b *strings.Builder, item session.I
 	titleStr := rs.Title
 
 	toolStr := ""
-	if rs.Tool != "" && !h.toolBadgeHidden(rs.Tool) {
+	displayTool := rs.DisplayTool()
+	if displayTool != "" && !h.toolBadgeHidden(displayTool) {
 		// #1091: use brand-specific color (claude=orange, gemini=purple, …)
 		// so SSH-remote rows match local rows. Falls back to ColorTextDim
 		// for unknown/empty tool names via GetToolStyle.
@@ -1056,7 +1057,7 @@ func (h *Home) renderRemoteSessionItemAtWidth(b *strings.Builder, item session.I
 		if selected {
 			tStyle = SessionStatusSelStyle
 		}
-		toolStr = tStyle.Render(" " + rs.DisplayTool())
+		toolStr = tStyle.Render(" " + displayTool)
 	}
 
 	treeConnector := "├─"
