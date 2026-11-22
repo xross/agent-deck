@@ -214,7 +214,7 @@ func NewHomeWithProfileAndMode(profile string, headless bool) *Home {
 		deadLetterPanel:           NewDeadLetterPanel(),
 		todosPanel:                NewTodosPanel(actualProfile),
 		triggersFeed:              stateDBTriggersFeed{},
-		modelBadgeFeed:            stateDBModelBadgeFeed{},
+		modelBadgeFeed:            stateDBModelBadgeFeed{claude: &session.ClaudeTranscriptWatcher{}},
 		voiceReader:               voicestate.NewReader(voicestate.DefaultDir()),
 		hookChanged:               make(chan struct{}, 1),
 		statusRepaint:             make(chan struct{}, 1),
@@ -299,6 +299,7 @@ func NewHomeWithProfileAndMode(profile string, headless bool) *Home {
 		h.showSessionTimestamps = cfg.Display.ShowSessionTimestamps
 		h.showPaneTitles = cfg.Display.ShowPaneTitles
 		h.showSessionModel = cfg.Display.ShowSessionModel
+		h.summaryLines = cfg.Display.SummaryLines
 		h.sysStatsConfig = cfg.SystemStats
 		h.costLineTemplate, h.costLineHideWhenZero = session.ResolveCostLineTemplate(cfg, actualProfile)
 		h.previewPct = cfg.UI.GetPreviewPct()
