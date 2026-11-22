@@ -215,6 +215,7 @@ func NewHomeWithProfileAndMode(profile string, headless bool) *Home {
 		deadLetterPanel:           NewDeadLetterPanel(),
 		todosPanel:                NewTodosPanel(actualProfile),
 		triggersFeed:              stateDBTriggersFeed{},
+		modelBadgeFeed:            stateDBModelBadgeFeed{},
 		voiceReader:               voicestate.NewReader(voicestate.DefaultDir()),
 		hookChanged:               make(chan struct{}, 1),
 		statusRepaint:             make(chan struct{}, 1),
@@ -302,6 +303,7 @@ func NewHomeWithProfileAndMode(profile string, headless bool) *Home {
 		session.ConfigureTmuxDisplay(cfg.Display)
 		h.showSessionTimestamps = cfg.Display.ShowSessionTimestamps
 		h.showPaneTitles = cfg.Display.ShowPaneTitles
+		h.showSessionModel = cfg.Display.ShowSessionModel
 		h.sysStatsConfig = cfg.SystemStats
 		h.costLineTemplate, h.costLineHideWhenZero = session.ResolveCostLineTemplate(cfg, actualProfile)
 		h.previewPct = cfg.UI.GetPreviewPct()

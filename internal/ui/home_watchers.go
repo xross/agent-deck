@@ -49,6 +49,7 @@ func (h *Home) Init() tea.Cmd {
 
 		h.tick(),
 		h.reviverTick(),
+		h.modelBadgePollCmd(), // model row badges (model_badge.go)
 		h.fetchRemoteSessions,
 		h.waitRemoteChange,
 		// Opt-in telemetry upload check, now and hourly. MaybeUpload re-reads
