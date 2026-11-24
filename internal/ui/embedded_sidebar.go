@@ -471,9 +471,7 @@ func renderEmbeddedTerminalOrigin(title, status, tool, origin, preview string, w
 	for i, line := range lines {
 		line = stripControlCharsPreserveANSI(line)
 		line = stripDisplayErasingEscapes(line)
-		if paletteIsLight() {
-			line = remapANSIBackground(line, previewSurfaceANSI())
-		}
+		line = remapPreviewBackground(line, tool)
 		if cellWidth(line) > contentWidth {
 			line = cellTruncate(line, max(1, contentWidth-1), "…")
 		}
