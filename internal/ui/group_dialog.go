@@ -612,8 +612,16 @@ func (g *GroupDialog) View() string {
 		// A label (14 cells) plus a 30-cell input is wider than the 40-cell
 		// content of the box, and the centred block below then wrapped every
 		// line of the dialog. Shrink the inputs to what the box leaves.
-		inputWidth := max(min(groupDialogInputWidth, titleWidth-14), 1)
+		// The input draws its "> " prompt and, at the end of a long value,
+		// the cursor cell beyond Width, so leave room for both: a full-width
+		// value (e.g. an accepted path suggestion) otherwise wrapped onto a
+		// second row, where the suggestion menu then covered it.
+		inputWidth := max(min(groupDialogInputWidth, titleWidth-14-lipgloss.Width(g.pathInput.Prompt)-1), 1)
 		g.nameInput.Width, g.pathInput.Width = inputWidth, inputWidth
+		// The scroll offset was worked out for the previous width (an accepted
+		// suggestion is set before any View): redo it for this one.
+		g.nameInput.SetCursor(g.nameInput.Position())
+		g.pathInput.SetCursor(g.pathInput.Position())
 		// Issue #918: show "Name" + optional "Default Path" fields stacked.
 		nameRow := labelStyle.Render("Name:         ") + g.nameInput.View()
 		pathRow := labelStyle.Render("Default Path: ") + g.pathInput.View()
