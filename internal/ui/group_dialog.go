@@ -652,8 +652,11 @@ func (g *GroupDialog) View() string {
 		// content of the box, and the centred block below then wrapped every
 		// line of the dialog. Shrink the inputs to what the box leaves.
 		// On a wider box the inputs grow with it, so a long name or default
-		// path does not scroll inside 30 cells.
-		inputWidth := max(min(grownInputWidth(groupDialogInputWidth, groupDialogBaseWidth, dialogWidth), titleWidth-14), 1)
+		// path does not scroll inside 30 cells. The input draws its "> "
+		// prompt and, at the end of a long value, the cursor cell beyond
+		// Width, so leave room for both: a full-width value (e.g. an accepted
+		// path suggestion) otherwise wrapped onto a second row.
+		inputWidth := max(min(grownInputWidth(groupDialogInputWidth, groupDialogBaseWidth, dialogWidth), titleWidth-14-lipgloss.Width(g.pathInput.Prompt)-1), 1)
 		setTextInputWidth(&g.nameInput, inputWidth)
 		setTextInputWidth(&g.pathInput, inputWidth)
 		// Issue #918: show "Name" + optional "Default Path" fields stacked.
