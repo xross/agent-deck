@@ -353,11 +353,12 @@ type Instance struct {
 	antigravitySyncMu sync.Mutex
 
 	// OpenCode CLI integration
-	OpenCodeSessionID  string    `json:"opencode_session_id,omitempty"`
-	OpenCodeDetectedAt time.Time `json:"opencode_detected_at,omitempty"`
-	OpenCodeStartedAt  int64     `json:"-"`                       // Unix millis when we started OpenCode (for session matching, not persisted)
-	OpenCodePort       int       `json:"opencode_port,omitempty"` // Localhost port of OpenCode's event server (issue #1614); 0 = none
-	lastOpenCodeScanAt time.Time // Rate-limits OpenCode session-discovery scans
+	OpenCodeSessionID       string    `json:"opencode_session_id,omitempty"`
+	OpenCodeDetectedAt      time.Time `json:"opencode_detected_at,omitempty"`
+	OpenCodeStartedAt       int64     `json:"-"`                       // Unix millis when we started OpenCode (for session matching, not persisted)
+	OpenCodePort            int       `json:"opencode_port,omitempty"` // Localhost port of OpenCode's event server (issue #1614); 0 = none
+	lastOpenCodeScanAt      time.Time // Rate-limits OpenCode session-discovery scans
+	lastOpenCodeTitleScanAt time.Time // Rate-limits followOpenCodePaneTitle
 
 	// OpenCodeSessionDir is where the 2.x session openCodeSessionDirID lives;
 	// it differs from ProjectPath once the session moved (session_move). Read
@@ -2629,6 +2630,20 @@ func (i *Instance) updateStatus(pass *StatusUpdatePass, syncMetadata bool) error
 
 	// Session exists - clear error check timestamp
 	i.lastErrorCheck = time.Time{}
+
+	// An idle OpenCode pane can have moved to another conversation (/new, or
+	// one picked from its list), which the discovery scan below skips for
+	// idle sessions; following the pane title is a cheap store read with its
+	// own rate limit.
+	if syncMetadata && i.Tool == "opencode" && i.Status == StatusIdle {
+		s := i.tmuxSession
+		i.mu.Unlock()
+		i.followOpenCodePaneTitle()
+		i.mu.Lock()
+		if i.tmuxSession != s || i.tmuxSession == nil {
+			return nil // restarted or stopped meanwhile; the next pass sees it
+		}
+	}
 
 	// Tiered polling: skip expensive checks for idle sessions with no new activity
 	if i.Status == StatusIdle {

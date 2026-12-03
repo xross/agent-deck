@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/asheshgoplani/agent-deck/internal/tmux"
 )
@@ -117,4 +118,25 @@ func openCodeSessionByTitle(currentID, shown string) (string, error) {
 		}
 	}
 	return "", rows.Err()
+}
+
+// openCodeTitleScanInterval rate-limits followOpenCodePaneTitle.
+const openCodeTitleScanInterval = 5 * time.Second
+
+// followOpenCodePaneTitle rebinds an OpenCode instance to the session its
+// pane title shows, through the same path as the discovery scan. Used for
+// idle instances, which the discovery scan skips. The caller must not hold
+// i.mu.
+func (i *Instance) followOpenCodePaneTitle() {
+	i.mu.Lock()
+	if time.Since(i.lastOpenCodeTitleScanAt) < openCodeTitleScanInterval {
+		i.mu.Unlock()
+		return
+	}
+	i.lastOpenCodeTitleScanAt = time.Now()
+	currentID := i.OpenCodeSessionID
+	i.mu.Unlock()
+	if id := i.openCodePaneTitleSession(currentID); id != "" {
+		i.applyOpenCodeSessionCandidate(currentID, id)
+	}
 }
