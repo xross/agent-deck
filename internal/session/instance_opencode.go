@@ -364,6 +364,13 @@ func (i *Instance) queryOpenCodeSession() string {
 	tmuxSession := i.tmuxSession
 	i.mu.RUnlock()
 
+	// The pane's own title names the session its TUI shows; follow it when
+	// a new conversation was started inside the pane (see
+	// openCodePaneTitleSession).
+	if id := i.openCodePaneTitleSession(currentID); id != "" {
+		return id
+	}
+
 	sharedService := port == 0 && i.openCodeRejectsV1LaunchFlags()
 	if sharedService && currentID != "" {
 		// A bound 2.x instance never rotates to a sibling, so the only question
