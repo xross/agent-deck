@@ -115,6 +115,12 @@ func openCodeSessionModel(db *sql.DB, id string) string {
 			ProviderID string `json:"providerID"`
 		}
 		if raw := openCodeString(db, query, id); raw != "" && json.Unmarshal([]byte(raw), &m) == nil && m.ID != "" {
+			if m.ProviderID == openCodeClaudeAgentProvider {
+				// An alias ("opus"); name the version it ran as.
+				if exact := openCodeClaudeAgentModel(db, id); exact != "" {
+					return joinProviderModel(m.ProviderID, exact)
+				}
+			}
 			return joinProviderModel(m.ProviderID, m.ID)
 		}
 	}
