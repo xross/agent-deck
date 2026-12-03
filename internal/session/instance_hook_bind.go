@@ -688,8 +688,21 @@ func (i *Instance) applyOpenCodeSessionCandidate(lookedUpFrom, candidate string)
 
 	i.setOpenCodeSessionLocked(candidate)
 	tmuxSession := i.tmuxSession
+	detectedAt := i.OpenCodeDetectedAt
 	i.mu.Unlock()
 	i.syncOpenCodeSessionEnvironment(tmuxSession, candidate)
+
+	// Persist the rebind, as the Claude/Codex/Gemini rebinds do (#1138,
+	// #1139): in memory alone, a peer agent-deck process reloads the stale
+	// row and the binding snaps back to the old session.
+	if err := i.withOwningStateDB(func(db *statedb.StateDB) error {
+		return db.WriteOpenCodeSessionBinding(i.ID, candidate, detectedAt)
+	}); err != nil && !errors.Is(err, errNoStateDB) {
+		sessionLog.Warn("opencode_session_rebind_persist_failed",
+			slog.String("instance_id", i.ID),
+			slog.String("new_id", candidate),
+			slog.String("error", err.Error()))
+	}
 	return true
 }
 
