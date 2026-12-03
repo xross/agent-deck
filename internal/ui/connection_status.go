@@ -39,6 +39,10 @@ func statusBucket(status session.Status) session.Status {
 	}
 }
 
+// waitingForAnswerGlyph marks a waiting row whose pane shows an open
+// permission dialog or question picker.
+const waitingForAnswerGlyph = "?"
+
 // rowStatusGlyph decides the session-list row status indicator (glyph + style).
 //
 // The coarse status comes from a render snapshot of the session's last-known
@@ -72,6 +76,14 @@ func rowStatusGlyph(status session.Status, substate session.Substate, archived b
 		case session.SubstateAuth401:
 			icon = "🔒"
 		}
+	}
+
+	// A waiting session sitting at an open menu (a permission dialog or a
+	// question picker) is blocked on an answer, unlike one that finished its
+	// turn: it gets its own glyph so it stands out among the ◐ rows. Gated
+	// on StatusWaiting so a stale cached substate cannot leak it elsewhere.
+	if status == session.StatusWaiting && substate == session.SubstateInteractiveMenu {
+		icon = waitingForAnswerGlyph
 	}
 
 	// A stopped session can ALSO need auth: an agent that exits on a 401 may exit

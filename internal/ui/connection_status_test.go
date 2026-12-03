@@ -56,6 +56,9 @@ func TestRowStatusGlyph(t *testing.T) {
 		{"error + model-unavailable substate", session.StatusError, session.SubstateModelUnavailable, false, "⚡"},
 		{"error + auth substate", session.StatusError, session.SubstateAuth401, false, "🔒"},
 		{"substate glyph only applies in error status", session.StatusRunning, session.SubstateAuth401, false, "●"},
+		{"waiting at a permission or question menu", session.StatusWaiting, session.SubstateInteractiveMenu, false, "?"},
+		{"menu glyph only applies while waiting", session.StatusIdle, session.SubstateInteractiveMenu, false, "○"},
+		{"archived overrides the menu glyph", session.StatusWaiting, session.SubstateInteractiveMenu, true, "■"},
 		{"archived overrides a live status", session.StatusRunning, "", true, "■"},
 		{"archived overrides an error substate glyph", session.StatusError, session.SubstateAuth401, true, "■"},
 	}
