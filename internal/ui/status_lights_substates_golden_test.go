@@ -10,8 +10,9 @@ import (
 
 // Status-light audit 2026-09-17: one row per substate the fix set introduced
 // or extended (hook-lag; usage-limit on codex; interactive-menu on claude and
-// codex), pinned so the light legend stays healthy — each row must keep the
-// glyph of its coarse status, never borrow an error glyph or lose its light.
+// codex), pinned so the light legend stays healthy — each row keeps the
+// glyph of its coarse status, never borrows an error glyph or loses its light,
+// except that a waiting row at an open menu draws ? (needs an answer).
 func TestStatusLightsSubstateRowsGolden(t *testing.T) {
 	forceTrueColorProfile()
 	h := &Home{width: 100}

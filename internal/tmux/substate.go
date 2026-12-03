@@ -171,6 +171,13 @@ func (d *PromptDetector) ClassifySubstate(content string) Substate {
 		return d.classifyClaudeSubstate(content)
 	case "codex":
 		return classifyCodexSubstate(content)
+	case "opencode":
+		// Only the open-menu verdict: OpenCode's other states have no
+		// substate arm yet.
+		if hasOpenCodeInteractiveMenu(content) {
+			return SubstateInteractiveMenu
+		}
+		return SubstateNone
 	default:
 		return SubstateNone
 	}
