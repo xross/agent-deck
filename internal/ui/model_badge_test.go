@@ -541,3 +541,11 @@ func TestRemapPreviewBackground_DarkTheme(t *testing.T) {
 		t.Errorf("claude dark background = %q, want it unchanged in dark theme", got)
 	}
 }
+
+// OpenCode's claude-agent provider reports the exact Claude model once
+// resolved; the badge reads it like any other.
+func TestShortModelLabel_ClaudeAgent(t *testing.T) {
+	if got := shortModelLabel("claude-agent/claude-opus-5-5"); got != "opus 5.5" {
+		t.Fatalf("shortModelLabel = %q, want opus 5.5", got)
+	}
+}
