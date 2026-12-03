@@ -59,6 +59,7 @@ func (d *PromptDetector) HasPrompt(content string) bool {
 			strings.Contains(content, "open code") ||
 			strings.Contains(content, "enter submit") ||
 			strings.Contains(content, "esc dismiss") ||
+			hasOpenCodePermissionUI(content) ||
 			d.hasLineEndingWith(content, ">")
 
 	case "gemini":
@@ -1007,7 +1008,8 @@ func (d *PromptDetector) hasOpencodeBusyIndicator(content string) bool {
 	hasPromptIndicator := strings.Contains(content, "enter submit") ||
 		strings.Contains(content, "esc dismiss") ||
 		strings.Contains(content, "press enter to send") ||
-		strings.Contains(content, "Ask anything")
+		strings.Contains(content, "Ask anything") ||
+		hasOpenCodePermissionUI(content)
 	if !hasPromptIndicator {
 		pulseChars := []string{"█", "▓", "▒", "░"}
 		for _, ch := range pulseChars {

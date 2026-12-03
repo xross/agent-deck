@@ -1326,11 +1326,12 @@ func (s *Session) hasBusyIndicatorResolved(content string) bool {
 	isClaude := strings.EqualFold(tool, "claude")
 
 	// OpenCode's question and permission UI can draw pulse glyphs in static
-	// progress bars (#255). That UI waits for the user, so its help bar makes
-	// the glyphs decorative. Busy patterns above remain authoritative. The
+	// progress bars (#255), and the pending tool row keeps its spinner while
+	// the permission dialog waits. That UI waits for the user, so its help
+	// bar or permission header makes the glyphs decorative. Busy patterns above remain authoritative. The
 	// composer placeholder ("Ask anything") stays visible while OpenCode works,
 	// so it must not hide a live pulse.
-	if found && strings.EqualFold(tool, "opencode") && hasOpenCodeQuestionUI(content) {
+	if found && strings.EqualFold(tool, "opencode") && hasOpenCodeInteractiveMenu(content) {
 		found = false
 	}
 

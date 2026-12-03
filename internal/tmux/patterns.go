@@ -97,6 +97,7 @@ func DefaultRawPatterns(toolName string) *RawPatterns {
 				"press enter to send",
 				"enter submit", // question tool / permission approval help bar (#255)
 				"esc dismiss",  // question tool cancel affordance (#255)
+				`re:△\s+(?:Permission required|Reject permission)`, // permission dialog header
 			},
 			SpinnerChars: []string{"█", "▓", "▒", "░"},
 		}

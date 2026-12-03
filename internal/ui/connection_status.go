@@ -78,12 +78,15 @@ func rowStatusGlyph(status session.Status, substate session.Substate, archived b
 		}
 	}
 
-	// A waiting session sitting at an open menu (a permission dialog or a
-	// question picker) is blocked on an answer, unlike one that finished its
-	// turn: it gets its own glyph so it stands out among the ◐ rows. Gated
-	// on StatusWaiting so a stale cached substate cannot leak it elsewhere.
-	if status == session.StatusWaiting && substate == session.SubstateInteractiveMenu {
-		icon = waitingForAnswerGlyph
+	// A session sitting at an open menu (a permission dialog or a question
+	// picker) is blocked on an answer, unlike one that finished its turn: it
+	// gets its own glyph so it stands out among the ◐ rows. Running counts
+	// too: OpenCode can still read as busy with its permission dialog open.
+	// Gated on those two statuses so a stale cached substate cannot leak it
+	// onto an idle, stopped or errored row.
+	if substate == session.SubstateInteractiveMenu &&
+		(status == session.StatusWaiting || status == session.StatusRunning) {
+		icon, style = waitingForAnswerGlyph, SessionStatusWaiting
 	}
 
 	// A stopped session can ALSO need auth: an agent that exits on a 401 may exit
