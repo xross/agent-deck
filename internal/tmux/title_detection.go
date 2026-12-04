@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,14 @@ type PaneInfo struct {
 	Title          string
 	CurrentCommand string
 	Dead           bool
+	// PaneID is the agent pane's immutable tmux id (e.g. "%17"): the first
+	// pane of the session's first window. Empty when the listing did not
+	// carry pane ids.
+	PaneID string
+	// Panes counts every pane in the session, across windows. Above one, the
+	// operator has split the agent window or opened another, and the
+	// session-name target (the active pane) may not be the agent.
+	Panes int
 }
 
 // WindowInfo holds basic info about a tmux window within a session.
@@ -169,12 +178,11 @@ func RefreshPaneInfoCache() {
 	// (#687 follow-up, v1.7.55).
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	// pane_title is free-text (apps set it via OSC) so it goes LAST; every
-	// other field is a sanitized name, integer, or 0/1 flag that cannot
-	// contain tmuxFieldSep. See tmuxFieldSep for why TAB is unusable here.
+	// Field order and delimiter: paneListFormat (see tmuxFieldSep for why
+	// TAB is unusable here).
 	cmd := tmuxExecContext(ctx, DefaultSocketName(),
 		"list-panes", "-a", "-F",
-		tmuxFmt("#{session_name}", "#{pane_current_command}", "#{pane_dead}", "#{window_index}", "#{pane_index}", "#{pane_title}"))
+		paneListFormat)
 	output, err := commandOutput(cmd)
 	if err != nil {
 		statusLog.Debug("pane_cache_refresh_failed", "error", err)
@@ -191,12 +199,33 @@ func RefreshPaneInfoCache() {
 	updateWindowToolCache(windowTools)
 }
 
-// parseListPanesOutput parses `tmux list-panes -a` output in the format
-// tmuxFmt("#{session_name}", "#{pane_current_command}", "#{pane_dead}",
-// "#{window_index}", "#{pane_index}", "#{pane_title}"). pane_title is last so a
-// tmuxFieldSep inside it survives SplitN. Returns the per-session primary
-// PaneInfo and the session→windowIndex→tool map. Extracted from
-// RefreshPaneInfoCache so the no-client delimiter handling is unit-testable.
+// paneListFormat is the `list-panes -a` format parseListPanesOutput reads,
+// shared by the pipe and subprocess paths. pane_title is free-text (apps set
+// it via OSC) so it goes LAST; every other field is a sanitized name,
+// integer, id or 0/1 flag that cannot contain tmuxFieldSep.
+var paneListFormat = tmuxFmt("#{session_name}", "#{pane_current_command}", "#{pane_dead}", "#{window_index}", "#{pane_index}", "#{pane_id}", "#{pane_title}")
+
+// paneIDNumber returns the number in a tmux pane id ("%17" -> 17), -1 when
+// id is not one.
+func paneIDNumber(id string) int {
+	n, err := strconv.Atoi(strings.TrimPrefix(id, "%"))
+	if !strings.HasPrefix(id, "%") || err != nil {
+		return -1
+	}
+	return n
+}
+
+// parseListPanesOutput parses `tmux list-panes -a` output in paneListFormat
+// (the older six-field format without #{pane_id} is still accepted).
+// pane_title is last so a tmuxFieldSep inside it survives SplitN. Returns the
+// per-session agent PaneInfo and the session→windowIndex→tool map. Extracted
+// from RefreshPaneInfoCache so the no-client delimiter handling is
+// unit-testable.
+//
+// The agent pane is pane 0 of the first window, where agent-deck starts the
+// agent and where a split (right or below) leaves it. Pane ids are not used
+// to pick it: a restart can leave the agent with a newer id than a pane the
+// operator split off before it.
 func parseListPanesOutput(output string) (map[string]PaneInfo, map[string]map[int]string) {
 	newCache := make(map[string]PaneInfo)
 	windowTools := make(map[string]map[int]string) // session -> windowIndex -> tool
@@ -206,8 +235,16 @@ func parseListPanesOutput(output string) (map[string]PaneInfo, map[string]map[in
 			continue
 		}
 		// Field order: session_name | pane_current_command | pane_dead |
-		// window_index | pane_index | pane_title (pane_title last, free-text).
-		parts := strings.SplitN(line, tmuxFieldSep, 6)
+		// window_index | pane_index | pane_id | pane_title (pane_title last,
+		// free-text).
+		var paneID string
+		parts := strings.SplitN(line, tmuxFieldSep, 7)
+		if len(parts) == 7 && paneIDNumber(parts[5]) >= 0 {
+			paneID = parts[5]
+			parts = append(parts[:5], parts[6])
+		} else {
+			parts = strings.SplitN(line, tmuxFieldSep, 6)
+		}
 		if len(parts) != 6 {
 			continue
 		}
@@ -238,14 +275,19 @@ func parseListPanesOutput(output string) (map[string]PaneInfo, map[string]map[in
 			}
 		}
 
-		// Cache the first pane seen per session (primary window+pane).
-		// Handles any base-index config — first entry in sorted list-panes output is primary.
-		if _, seen := newCache[name]; !seen {
-			newCache[name] = PaneInfo{
-				Title:          paneTitle,
-				CurrentCommand: paneCommand,
-				Dead:           paneDead == "1",
-			}
+		// The agent pane is the first pane listed for the session: the first
+		// pane of its first window (any base-index). Later panes only count.
+		if prev, seen := newCache[name]; seen {
+			prev.Panes++
+			newCache[name] = prev
+			continue
+		}
+		newCache[name] = PaneInfo{
+			Title:          paneTitle,
+			CurrentCommand: paneCommand,
+			Dead:           paneDead == "1",
+			PaneID:         paneID,
+			Panes:          1,
 		}
 	}
 	return newCache, windowTools

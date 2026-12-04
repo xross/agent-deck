@@ -1986,7 +1986,14 @@ func (s *Session) paneProcessTree() (panePID int, allPIDs []int, err error) {
 	target := s.TmuxName() + ":"
 	// Bounded — see tmuxPollTimeout. Runs on the respawn path: a hang here
 	// stalls the restart that is supposed to clear the bad state.
-	out, err := s.runBoundedOutput("list-panes", "-t", target, "-F", "#{pane_pid}")
+	var out []byte
+	if paneID := s.agentPaneID(); paneID != "" {
+		// Split session: list-panes would list the whole window, whose first
+		// pane need not be the agent's.
+		out, err = s.runBoundedOutput("display-message", "-p", "-t", paneID, "#{pane_pid}")
+	} else {
+		out, err = s.runBoundedOutput("list-panes", "-t", target, "-F", "#{pane_pid}")
+	}
 	panePID, err = parsePanePID(out, err)
 	if err != nil {
 		return 0, nil, err
@@ -2224,7 +2231,7 @@ func (s *Session) RespawnPane(command string) error {
 	// Disabled by default to preserve the user's scroll history.
 	// Enable with [tmux] clear_on_restart = true in config.toml.
 	if s.clearOnRestart {
-		clearTarget := s.Name + ":"
+		clearTarget := s.agentPaneTargetOr(s.Name + ":")
 		clearCmd := s.tmuxCmd("clear-history", "-t", clearTarget)
 		if clearOut, clearErr := commandCombinedOutput(clearCmd); clearErr != nil {
 			respawnLog.Debug(
@@ -2241,7 +2248,9 @@ func (s *Session) RespawnPane(command string) error {
 	// -k: Kill current process
 	// -t: Target pane (session:window.pane format, use session: for active pane)
 	// command: New command to run
-	target := s.Name + ":" // Append colon to target the active pane
+	// The agent's pane: in a split session the active pane may be the
+	// operator's shell, which a restart must not replace.
+	target := s.agentPaneTargetOr(s.Name + ":") // "name:" is the active pane
 	args := []string{"respawn-pane", "-k", "-t", target}
 	if command != "" {
 		wrapped, wrapErr := wrapRespawnCommand(command)

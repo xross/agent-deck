@@ -195,6 +195,20 @@ func (pm *PipeManager) CapturePane(sessionName string) (string, error) {
 	return pipe.CapturePaneVia()
 }
 
+// CapturePaneTarget is CapturePane against an explicit tmux target (a pane
+// id), through the session's pipe.
+func (pm *PipeManager) CapturePaneTarget(sessionName, target string) (string, error) {
+	pm.mu.RLock()
+	pipe := pm.pipes[sessionName]
+	pm.mu.RUnlock()
+
+	if pipe == nil || !pipe.IsAlive() {
+		return "", fmt.Errorf("no pipe for session %s", sessionName)
+	}
+
+	return pipe.SendCommand(fmt.Sprintf("capture-pane -t %s -p -e", target))
+}
+
 // GetWindowActivity sends a display-message command through the pipe to get
 // the window_activity timestamp. Falls back to error if pipe unavailable.
 func (pm *PipeManager) GetWindowActivity(sessionName string) (int64, error) {
@@ -309,7 +323,7 @@ func (pm *PipeManager) RefreshAllPaneInfo() (map[string]PaneInfo, map[string]map
 	// Share the producer format AND parser with the subprocess path
 	// (parseListPanesOutput): pane_title last, tmuxFieldSep-delimited. Keeps the
 	// pipe and subprocess paths from drifting in field order or delimiter.
-	output, err := pipe.SendCommand(`list-panes -a -F "` + tmuxFmt("#{session_name}", "#{pane_current_command}", "#{pane_dead}", "#{window_index}", "#{pane_index}", "#{pane_title}") + `"`)
+	output, err := pipe.SendCommand(`list-panes -a -F "` + paneListFormat + `"`)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list-panes via pipe: %w", err)
 	}

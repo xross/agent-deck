@@ -263,7 +263,7 @@ func (s *Session) expireStartupHandover() bool {
 	hold := fmt.Sprintf("printf %%s %s; stty -echo </dev/tty 2>/dev/null || true; exec sleep 2147483647", shellescape.Quote(message))
 	wrapped, err := wrapRespawnCommand(hold)
 	if err == nil {
-		args := append([]string{"respawn-pane", "-k", "-t", s.TmuxName() + ":"}, wrapped...)
+		args := append([]string{"respawn-pane", "-k", "-t", s.agentPaneTargetOr(s.TmuxName() + ":")}, wrapped...)
 		ctx, cancel := context.WithTimeout(context.Background(), tmuxMutationTimeout)
 		output, respawnErr := s.tmuxCmdContext(ctx, args...).CombinedOutput()
 		respawnErr = annotateDeadline(ctx.Err(), respawnErr)

@@ -100,7 +100,14 @@ func (s *Session) CapturePane() (string, error) {
 		// Try control mode pipe first (zero subprocess)
 		if pm := GetPipeManager(); pm != nil {
 			pipeStart := time.Now()
-			if content, pipeErr := pm.CapturePane(s.TmuxName()); pipeErr == nil {
+			var content string
+			var pipeErr error
+			if paneID := s.agentPaneID(); paneID != "" {
+				content, pipeErr = pm.CapturePaneTarget(s.TmuxName(), paneID)
+			} else {
+				content, pipeErr = pm.CapturePane(s.TmuxName())
+			}
+			if pipeErr == nil {
 				s.cacheMu.Lock()
 				s.cacheContent = content
 				s.cacheTime = time.Now()
@@ -121,7 +128,7 @@ func (s *Session) CapturePane() (string, error) {
 			slog.String("session", s.TmuxName()))
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.TmuxName(), "-p", "-e")
+		cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.agentPaneTarget(), "-p", "-e")
 		output, err := commandOutput(cmd)
 		finish()
 		if err != nil {
@@ -162,7 +169,7 @@ func (s *Session) CapturePaneFresh() (string, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.TmuxName(), "-p", "-e")
+	cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.agentPaneTarget(), "-p", "-e")
 	output, err := commandOutput(cmd)
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
@@ -192,7 +199,7 @@ func (s *Session) CapturePaneFresh() (string, error) {
 func (s *Session) CapturePrimaryPaneFresh() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.primaryWindowTarget(), "-p", "-e")
+	cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.keyTarget(s.primaryWindowTarget()), "-p", "-e")
 	output, err := commandOutput(cmd)
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
@@ -213,7 +220,7 @@ func (s *Session) CaptureFullHistory() (string, error) {
 	// Bounded — see tmuxPollTimeout. The TUI calls this on a cadence, and it
 	// was the single largest CPU sink in the 2026-07-21 incident: three
 	// concurrent `capture-pane -S -2000` clients, each spinning >20 minutes.
-	output, err := s.runBoundedOutput("capture-pane", "-t", s.TmuxName(), "-p", "-e", "-S", "-2000")
+	output, err := s.runBoundedOutput("capture-pane", "-t", s.agentPaneTarget(), "-p", "-e", "-S", "-2000")
 	if err != nil {
 		if captureGoneFromErr(err) {
 			return "", ErrCaptureGone
@@ -238,7 +245,7 @@ func (s *Session) CaptureHistoryLines(n int) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.TmuxName(), "-p", "-e", "-S", fmt.Sprintf("-%d", n))
+	cmd := s.tmuxCmdContext(ctx, "capture-pane", "-t", s.agentPaneTarget(), "-p", "-e", "-S", fmt.Sprintf("-%d", n))
 	output, err := commandOutput(cmd)
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
@@ -257,7 +264,7 @@ func (s *Session) CaptureHistoryLines(n int) (string, error) {
 func (s *Session) CapturePrimaryFullHistory() (string, error) {
 	// Bounded for the same reason as CaptureFullHistory: this is polled on a
 	// cadence, and an unreaped capture-pane client spins at 100% CPU forever.
-	output, err := s.runBoundedOutput("capture-pane", "-t", s.primaryWindowTarget(), "-p", "-e", "-S", "-2000")
+	output, err := s.runBoundedOutput("capture-pane", "-t", s.keyTarget(s.primaryWindowTarget()), "-p", "-e", "-S", "-2000")
 	if err != nil {
 		return "", fmt.Errorf("failed to capture primary history: %w", err)
 	}
