@@ -74,7 +74,7 @@ func builtinTools() []builtinTool {
 		// is Antigravity, not Gemini.
 		{Name: "antigravity", Icon: "🪐", Color: "accent", detectTokens: []string{"agy", "antigravity"}, executableOnly: true},
 		{Name: "claude", Icon: "🤖", Color: "orange", detectSubstrings: []string{"claude"}},
-		{Name: "opencode", Icon: "🌐", detectSubstrings: []string{"opencode", "open-code"}},
+		{Name: "opencode", Icon: "🌐", Color: "accent", detectSubstrings: []string{"opencode", "open-code"}},
 		{Name: "gemini", Icon: "✨", Color: "purple", detectSubstrings: []string{"gemini"}},
 		{Name: "codex", Icon: "💻", Color: "cyan", detectSubstrings: []string{"codex"}},
 		{Name: "pi", Icon: "π", Color: "accent", detectTokens: []string{"pi"}},

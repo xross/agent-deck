@@ -216,6 +216,8 @@ func TestSessionSummary_SingleLine(t *testing.T) {
 			"prompt: is that better? · todo: run the tests", "Commit message"},
 		{"opencode running", oc, sessionRenderState{status: session.StatusRunning, tool: "opencode", title: "development"},
 			"prompt: is that better? · doing: edit: lcd.c · todo: run the tests", ""},
+		{"opencode2 running", oc, sessionRenderState{status: session.StatusRunning, tool: "opencode2", title: "development"},
+			"prompt: is that better? · doing: edit: lcd.c · todo: run the tests", ""},
 	}
 	for _, tc := range cases {
 		row := summaryRow(t, h, tc.inst, tc.state)
@@ -531,11 +533,13 @@ func TestRemapPreviewBackground_DarkTheme(t *testing.T) {
 	InitTheme("dark")
 	dark := "\x1b[48;2;10;10;10mtext"
 	light := "\x1b[48;2;230;230;230mtext"
-	if got := remapPreviewBackground(dark, "opencode"); got != defaultBackgroundANSI+"text" {
-		t.Errorf("opencode dark background = %q, want it reset to the terminal's", got)
-	}
-	if got := remapPreviewBackground(light, "opencode"); got != light {
-		t.Errorf("opencode light background = %q, want it unchanged", got)
+	for _, tool := range []string{"opencode", "opencode2"} {
+		if got := remapPreviewBackground(dark, tool); got != defaultBackgroundANSI+"text" {
+			t.Errorf("%s dark background = %q, want it reset to the terminal's", tool, got)
+		}
+		if got := remapPreviewBackground(light, tool); got != light {
+			t.Errorf("%s light background = %q, want it unchanged", tool, got)
+		}
 	}
 	if got := remapPreviewBackground(dark, "claude"); got != dark {
 		t.Errorf("claude dark background = %q, want it unchanged in dark theme", got)

@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/asheshgoplani/agent-deck/internal/session"
+
 // defaultBackgroundANSI resets the background to the terminal's own.
 const defaultBackgroundANSI = "\x1b[49m"
 
@@ -16,7 +18,7 @@ func previewBackgroundReplacement(tool string) string {
 	if GetCurrentTheme() == ThemeLight {
 		return previewSurfaceANSI()
 	}
-	if tool == "opencode" {
+	if session.CanonicalToolName(tool) == "opencode" {
 		return defaultBackgroundANSI
 	}
 	return ""

@@ -9,6 +9,7 @@ import (
 
 	"github.com/asheshgoplani/agent-deck/internal/session"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestCreateSessionToolOpenCode2(t *testing.T) {
@@ -48,11 +49,25 @@ func TestOpenCode2ForkDialogFollowsDiscovery(t *testing.T) {
 }
 
 func TestOpenCode2LocalDisplaySurfaces(t *testing.T) {
+	InitTheme("dark")
+	forceTrueColorProfile()
 	h := NewHome()
 	h.width, h.height = 120, 40
+	h.embeddedLayout = false
 	inst := &session.Instance{ID: "v2-display", Title: "worker", Tool: "opencode", Command: "opencode2", Status: session.StatusRunning}
 	h.flatItems = []session.Item{{Type: session.ItemTypeSession, Session: inst}}
 	h.refreshSessionRenderSnapshot([]*session.Instance{inst})
+	h.showSessionModel = true
+	h.modelLabels = map[string]string{inst.ID: "gpt 5.5"}
+	wantTool := lipgloss.NewStyle().Foreground(ColorAccent).Render(" opencode2")
+	wantModel := lipgloss.NewStyle().Foreground(ColorPurple).Render(" [gpt 5.5]")
+	for _, selected := range []bool{false, true} {
+		var row strings.Builder
+		h.renderSessionItem(&row, h.flatItems[0], selected, h.getSessionRenderSnapshot(), h.width)
+		if !strings.Contains(row.String(), wantTool+wantModel) {
+			t.Errorf("selected=%t: sidebar row must show the OpenCode accent and purple model badge, got %q", selected, row.String())
+		}
+	}
 	for _, surface := range []struct {
 		name  string
 		frame string
@@ -110,6 +125,15 @@ func TestOpenCode2RemoteDisplaySurfaces(t *testing.T) {
 			}
 			if fixture.want == "opencode" && strings.Contains(frame, "opencode2") {
 				t.Errorf("embedded remote preview incorrectly displays v2 for a legacy remote: %s", frame)
+			}
+			h.embeddedLayout = false
+			h.hiddenToolBadge = "opencode2"
+			row.Reset()
+			h.renderRemoteSessionItemAtWidth(&row, item, false, h.width)
+			plainRow := stripAnsi(row.String())
+			shown := strings.Contains(plainRow, fixture.want)
+			if wantShown := fixture.want == "opencode"; shown != wantShown {
+				t.Errorf("hide_default_tool_badge for opencode2: label %q visible=%t, want %t, row %q", fixture.want, shown, wantShown, plainRow)
 			}
 		})
 	}
