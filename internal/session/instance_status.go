@@ -1151,9 +1151,19 @@ func carryOverSameIdentityState(prev, next []*Instance) {
 		prevErrCheck := prevInst.lastErrorCheck
 		prevIdleCheck := prevInst.lastIdleCheck
 		prevKnownAct := prevInst.lastKnownActivity
+		prevSSEStatus := prevInst.sseStatus
+		prevSSEAt := prevInst.sseLastUpdate
+		prevPaneIdleSince := prevInst.openCodePaneIdleSince
+		prevPaneVetoed := prevInst.openCodePaneVetoed
 		prevInst.mu.RUnlock()
 
 		nextInst.mu.Lock()
+		// The OpenCode stream status lives only in memory: carry it so the
+		// rebuilt session keeps the stream's verdict instead of starting over.
+		if nextInst.sseStatus == "" {
+			nextInst.sseStatus, nextInst.sseLastUpdate = prevSSEStatus, prevSSEAt
+			nextInst.openCodePaneIdleSince, nextInst.openCodePaneVetoed = prevPaneIdleSince, prevPaneVetoed
+		}
 		if (prevStatus == StatusError || prevStatus == StatusStopped) &&
 			nextInst.Status == prevStatus &&
 			!prevErrCheck.IsZero() && nextInst.lastErrorCheck.IsZero() {

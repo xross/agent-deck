@@ -46,7 +46,11 @@ func (i *Instance) UpdateOpenCodeSSEStatus(status string, updatedAt time.Time) {
 	defer i.mu.Unlock()
 	// A transition means new activity/output the user hasn't seen yet: reset
 	// acknowledgment so waiting renders orange, mirroring UpdateHookStatus.
-	if status != i.sseStatus && i.tmuxSession != nil {
+	// The first reading is not a transition: the instance has no earlier
+	// stream status after a start or a storage reload, and treating that as
+	// one cleared the seen mark of every idle OpenCode session at once, so
+	// they all turned waiting until the stored mark was applied again.
+	if i.sseStatus != "" && status != i.sseStatus && i.tmuxSession != nil {
 		i.tmuxSession.ResetAcknowledged()
 	}
 	if status != i.sseStatus {

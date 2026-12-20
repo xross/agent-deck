@@ -2,6 +2,7 @@ package session
 
 import (
 	"testing"
+	"time"
 
 	"github.com/asheshgoplani/agent-deck/internal/tmux"
 )
@@ -59,4 +60,44 @@ func TestCarryOverReloadState_NewSessionHasNoPrev(t *testing.T) {
 // session or acknowledgment for them, so there is nothing to carry over.
 func TestCarryOverReloadState_RemoteSessions(t *testing.T) {
 	t.Skip("not applicable: RemoteSessionInfo comes from the remote's own CLI load over SSH, not the local storage reload")
+}
+
+// The OpenCode stream status lives only in memory. A reload that dropped it
+// made the next stream reading look like a transition, which cleared the
+// seen mark of every idle OpenCode session at once (they all turned waiting).
+func TestCarryOverReloadState_KeepsOpenCodeStreamStatus(t *testing.T) {
+	prev, next := reloadPair("carry-sse", "agentdeck_carry_5555", "agentdeck_carry_5555")
+	next.CreatedAt, next.LastStartedAt = prev.CreatedAt, prev.LastStartedAt
+	at := time.Now()
+	prev.UpdateOpenCodeSSEStatus("waiting", at)
+	prev.GetTmuxSession().Acknowledge()
+	next.GetTmuxSession().Acknowledge()
+
+	CarryOverReloadState([]*Instance{prev}, []*Instance{next})
+
+	if next.sseStatus != "waiting" || !next.sseLastUpdate.Equal(at) {
+		t.Fatalf("stream status not carried: %q at %v", next.sseStatus, next.sseLastUpdate)
+	}
+	next.UpdateOpenCodeSSEStatus("waiting", time.Now())
+	if !next.GetTmuxSession().IsAcknowledged() {
+		t.Fatal("the same stream status after a reload must keep the seen mark")
+	}
+}
+
+// The first stream reading an instance gets is not a transition and must not
+// clear the seen mark; a real change afterwards still does.
+func TestUpdateOpenCodeSSEStatus_FirstReadingKeepsSeenMark(t *testing.T) {
+	inst := NewInstanceWithTool("sse-first", "/tmp", "opencode")
+	inst.tmuxSession = tmux.ReconnectSessionLazy("agentdeck_sse_first_7777", "sse-first", "/tmp", "opencode", "idle")
+	inst.GetTmuxSession().Acknowledge()
+
+	inst.UpdateOpenCodeSSEStatus("waiting", time.Now())
+	if !inst.GetTmuxSession().IsAcknowledged() {
+		t.Fatal("the first stream reading cleared the seen mark")
+	}
+	inst.UpdateOpenCodeSSEStatus("running", time.Now())
+	inst.UpdateOpenCodeSSEStatus("waiting", time.Now())
+	if inst.GetTmuxSession().IsAcknowledged() {
+		t.Fatal("a finished turn must clear the seen mark")
+	}
 }
