@@ -250,3 +250,63 @@ func TestUpdateStatus_OpenCode2TurnAndWaiting(t *testing.T) {
 		t.Errorf("want one service discovery, got %q (err %v)", calls, err)
 	}
 }
+
+// TestUpdateStatus_OpenCode2ShellJobMustStillExist: OpenCode 2.4.4 can keep a
+// shell job "running" in its job list after the shell itself is gone. Such a
+// job must not hold the session running; a shell the service still has, or a
+// lookup that fails some other way, keeps it running.
+func TestUpdateStatus_OpenCode2ShellJobMustStillExist(t *testing.T) {
+	skipIfNoTmuxBinary(t)
+	pinOpenCodeMajorVersion(t, 2, true)
+	const dir = "/work/sb"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/session/active", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{}}`))
+	})
+	mux.HandleFunc("/api/experimental/job", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[` +
+			`{"kind":"shell","id":"sh_live","shellID":"sh_live","sessionID":"ses_live","status":"running"},` +
+			`{"kind":"shell","id":"sh_gone","shellID":"sh_gone","sessionID":"ses_gone","status":"running"},` +
+			`{"kind":"shell","id":"sh_err","shellID":"sh_err","sessionID":"ses_err","status":"running"}]}`))
+	})
+	mux.HandleFunc("/api/session/", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"location":{"directory":"` + dir + `"}}}`))
+	})
+	mux.HandleFunc("/api/shell/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("location[directory]") != dir {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		switch strings.TrimPrefix(r.URL.Path, "/api/shell/") {
+		case "sh_live":
+			_, _ = w.Write([]byte(`{"data":{"id":"sh_live","status":"running"}}`))
+		case "sh_err":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	inst := startOpenCodeAPIPane(t, "shelljob")
+	stub := openCodeAPIStatusInstance(t, srv.URL, "")
+	inst.Tool, inst.Command = "opencode", stub.Command
+	for _, tc := range []struct {
+		id      string
+		running bool
+	}{
+		{"ses_live", true},
+		{"ses_gone", false},
+		{"ses_err", true},
+	} {
+		inst.OpenCodeSessionID = tc.id
+		inst.ForceNextStatusCheck()
+		if err := (&StatusUpdatePass{}).UpdateStatusOnly(inst); err != nil {
+			t.Fatal(err)
+		}
+		if got := inst.GetStatusThreadSafe(); (got == StatusRunning) != tc.running {
+			t.Errorf("%s: got %s, want running=%t", tc.id, got, tc.running)
+		}
+	}
+}
