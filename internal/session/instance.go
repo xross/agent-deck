@@ -834,6 +834,11 @@ type Instance struct {
 	// issue #1614). Not persisted; rebuilt from the live event stream.
 	sseStatus     string    // "running" or "waiting" (empty = no SSE data)
 	sseLastUpdate time.Time // When SSE status was last confirmed
+	// openCodePaneIdleSince is when the pane started reading not-busy while
+	// the service said the turn was running; openCodePaneVetoed records that
+	// the pane has outranked the service (opencode_pane_veto.go).
+	openCodePaneIdleSince time.Time
+	openCodePaneVetoed    bool
 
 	// mu protects fields written by backgroundStatusUpdate and read by the TUI goroutine.
 	// Use GetStatus()/SetStatus() and GetTool()/SetTool() for thread-safe access.
@@ -3075,7 +3080,15 @@ func (i *Instance) updateStatus(pass *StatusUpdatePass, syncMetadata bool) error
 		// Waiting ends a turn, including one sampled by a poll still in
 		// flight when the event arrived. A background job can outlive it.
 		newerWaiting := i.sseStatus == "waiting" && i.sseLastUpdate.After(poll.at)
-		if poll.job || (poll.turn && !newerWaiting) {
+		turnRunning := poll.turn && !newerWaiting
+		if turnRunning && !poll.job {
+			// A turn the service still lists but the pane shows ended.
+			turnRunning = !i.openCodePaneVetoesRunningLocked()
+			if i.Status == StatusStopped {
+				return nil
+			}
+		}
+		if poll.job || turnRunning {
 			if i.Status != StatusRunning && i.tmuxSession != nil {
 				i.tmuxSession.ResetAcknowledged()
 			}
@@ -3102,6 +3115,15 @@ func (i *Instance) updateStatus(pass *StatusUpdatePass, syncMetadata bool) error
 		time.Since(i.sseLastUpdate) < opencodeSSEFreshnessWindow {
 		switch i.sseStatus {
 		case "running":
+			vetoed := i.openCodePaneVetoesRunningLocked()
+			if i.Status == StatusStopped {
+				return nil
+			}
+			if vetoed {
+				// The service lists a turn the pane shows ended: read the
+				// pane below instead.
+				break
+			}
 			i.Status = StatusRunning
 			// New activity means output not yet seen (mirrors hook fast path).
 			if i.tmuxSession != nil {

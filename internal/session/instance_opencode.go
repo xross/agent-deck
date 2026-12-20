@@ -49,6 +49,11 @@ func (i *Instance) UpdateOpenCodeSSEStatus(status string, updatedAt time.Time) {
 	if status != i.sseStatus && i.tmuxSession != nil {
 		i.tmuxSession.ResetAcknowledged()
 	}
+	if status != i.sseStatus {
+		// A new verdict from the service starts the pane check over.
+		i.openCodePaneIdleSince = time.Time{}
+		i.openCodePaneVetoed = false
+	}
 	i.sseStatus = status
 	i.sseLastUpdate = updatedAt
 }
