@@ -109,6 +109,11 @@ type OpenCodeSSEWatcher struct {
 	statuses map[string]*OpenCodeSSEStatus
 	onChange func() // optional TUI refresh callback
 
+	// open holds, per instance, the context of a stream that is connected
+	// right now. A connected stream's status is current however long the
+	// stream stays quiet (see GetStatus).
+	open map[string]context.Context
+
 	// parents caches 2.x session -> parent session lookups. A link never
 	// changes, so every stream on the shared service reuses an answer, and
 	// streams asking about the same session at once share one CLI call.
@@ -161,6 +166,7 @@ func (w *OpenCodeSSEWatcher) Sync(targets []SSETarget) {
 			conn.cancel()
 			delete(w.conns, id)
 			delete(w.statuses, id)
+			delete(w.open, id)
 		}
 	}
 
@@ -194,6 +200,15 @@ func (t SSETarget) eventSource() func() (openCodeEventSource, error) {
 }
 
 // GetStatus returns the latest derived status for an instance, or nil.
+//
+// While the instance's stream is connected its status is current: every
+// turn transition arrives on it, so silence means nothing changed. OpenCode
+// 2's shared service sends no regular heartbeat, so judging freshness by
+// traffic alone aged every quiet session past the freshness window at once
+// and handed them to pane sniffing until the next event anywhere, which
+// flipped every idle OpenCode row to waiting and back in step. UpdatedAt is
+// therefore now for a connected stream; once the stream drops it is the last
+// time the stream spoke, and the status ages out as before.
 func (w *OpenCodeSSEWatcher) GetStatus(instanceID string) *OpenCodeSSEStatus {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -202,7 +217,31 @@ func (w *OpenCodeSSEWatcher) GetStatus(instanceID string) *OpenCodeSSEStatus {
 		return nil
 	}
 	cp := *s
+	if ctx := w.open[instanceID]; ctx != nil && ctx.Err() == nil {
+		cp.UpdatedAt = time.Now()
+	}
 	return &cp
+}
+
+// setOpen records whether ctx's stream for instanceID is connected. Clearing
+// only applies to the same stream, so a replaced connection winding down
+// cannot clear its successor.
+func (w *OpenCodeSSEWatcher) setOpen(ctx context.Context, instanceID string, open bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if open {
+		if ctx.Err() != nil {
+			return
+		}
+		if w.open == nil {
+			w.open = make(map[string]context.Context)
+		}
+		w.open[instanceID] = ctx
+		return
+	}
+	if w.open[instanceID] == ctx {
+		delete(w.open, instanceID)
+	}
 }
 
 // Stop tears down all connections.
@@ -212,6 +251,7 @@ func (w *OpenCodeSSEWatcher) Stop() {
 	for id, conn := range w.conns {
 		conn.cancel()
 		delete(w.conns, id)
+		delete(w.open, id)
 	}
 }
 
@@ -302,6 +342,8 @@ func (w *OpenCodeSSEWatcher) stream(ctx context.Context, instanceID string, src 
 	if resp.StatusCode != http.StatusOK {
 		return false
 	}
+	w.setOpen(ctx, instanceID, true)
+	defer w.setOpen(ctx, instanceID, false)
 	if src.sessionID != "" {
 		seed()
 	}

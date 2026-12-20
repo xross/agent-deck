@@ -127,6 +127,53 @@ func TestOpenCodeSSEWatcher_SnapshotSeedsBusy(t *testing.T) {
 	waitForStatus(t, w, "inst-1", "running")
 }
 
+// TestOpenCodeSSEWatcher_QuietConnectedStreamStaysCurrent: a connected
+// stream that goes quiet still carries the current status (OpenCode 2's
+// shared service sends no regular heartbeat). Once the stream drops, the
+// status ages from the last time the stream spoke.
+func TestOpenCodeSSEWatcher_QuietConnectedStreamStaysCurrent(t *testing.T) {
+	events := make(chan string, 2)
+	srv, port := sseTestServer(t, "{}", events)
+
+	w := NewOpenCodeSSEWatcher(nil)
+	defer w.Stop()
+	w.Sync([]SSETarget{{InstanceID: "inst-1", Port: port}})
+	events <- `{"type":"session.idle","properties":{"sessionID":"ses_A"}}`
+	waitForStatus(t, w, "inst-1", "waiting")
+
+	age := func() {
+		w.mu.Lock()
+		w.statuses["inst-1"].UpdatedAt = time.Now().Add(-2 * opencodeSSEFreshnessWindow)
+		w.mu.Unlock()
+	}
+	// Age the recorded status as a long quiet spell would.
+	age()
+	if s := w.GetStatus("inst-1"); s == nil || time.Since(s.UpdatedAt) >= opencodeSSEFreshnessWindow {
+		t.Fatalf("a connected quiet stream must stay current, got %+v", s)
+	}
+
+	// The stream ends and cannot reconnect: the status ages out again.
+	close(events)
+	srv.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		w.mu.Lock()
+		_, open := w.open["inst-1"]
+		w.mu.Unlock()
+		if !open {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the dropped stream is still recorded as connected")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	age()
+	if s := w.GetStatus("inst-1"); s == nil || time.Since(s.UpdatedAt) < opencodeSSEFreshnessWindow {
+		t.Fatalf("after the stream dropped the status must age out, got %+v", s)
+	}
+}
+
 // TestUpdateOpenCodeSSEStatus_FastPathMapping verifies the instance-side
 // consumption: fresh SSE statuses map onto Running/Waiting, stale ones are
 // ignored so control falls through to tmux polling.
