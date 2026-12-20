@@ -51,7 +51,10 @@ type KeySender interface {
 // /dev/tty, so detached callers without a controlling terminal (#1114) work.
 type localKeySender struct {
 	target string
-	cmd    *exec.Cmd
+	// keyTarget, when set, is the pane keystrokes go to (the agent's pane in
+	// a split session); target stays the session the client attaches to.
+	keyTarget string
+	cmd       *exec.Cmd
 	// pgid is the process group cmd was given at spawn, captured while it was
 	// certainly unreaped. See ownProcessGroupID and reapWithEOFGrace.
 	pgid  int
@@ -197,18 +200,27 @@ func (k *localKeySender) SendKeys(text string) error {
 	if text == "" {
 		return nil
 	}
-	return k.writeCmd("send-keys -l -t", k.target, "--", text)
+	return k.writeCmd("send-keys -l -t", k.sendTarget(), "--", text)
 }
 
 func (k *localKeySender) SendNamedKey(key string) error {
 	if strings.TrimSpace(key) == "" {
 		return fmt.Errorf("keysender: empty named key")
 	}
-	return k.writeCmd("send-keys -t", k.target, "--", key)
+	return k.writeCmd("send-keys -t", k.sendTarget(), "--", key)
 }
 
 func (k *localKeySender) SendEnter() error {
-	return k.writeCmd("send-keys -t", k.target, "Enter")
+	return k.writeCmd("send-keys -t", k.sendTarget(), "Enter")
+}
+
+// sendTarget is where keystrokes go: the agent pane when one was set, else
+// the attach target.
+func (k *localKeySender) sendTarget() string {
+	if k.keyTarget != "" {
+		return k.keyTarget
+	}
+	return k.target
 }
 
 // writeCmd writes one control-mode command: the fixed command words in

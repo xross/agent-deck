@@ -224,9 +224,12 @@ func primeCaptureChunk(socket string, chunk []*Session, store *paneFrameStore) (
 				args = append(args, ";")
 			}
 			// The marker line also names the pane the capture resolved to
-			// (paneFrameKeyFormat), read in the same atomic sequence.
-			args = append(args, "capture-pane", "-t", s.TmuxName(), "-p", "-e", ";",
-				"display-message", "-p", "-t", s.TmuxName(), marker+strconv.Itoa(i)+tmuxFieldSep+paneFrameKeyFormat)
+			// (paneFrameKeyFormat), read in the same atomic sequence. Both
+			// address the agent pane, which is not the active one when the
+			// session is split (agentPaneTarget).
+			target := s.agentPaneTarget()
+			args = append(args, "capture-pane", "-t", target, "-p", "-e", ";",
+				"display-message", "-p", "-t", target, marker+strconv.Itoa(i)+tmuxFieldSep+paneFrameKeyFormat)
 		}
 		timeout := min(tmuxPollTimeout+time.Duration(len(chunk))*50*time.Millisecond, 10*time.Second)
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)

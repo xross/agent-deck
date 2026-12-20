@@ -140,7 +140,7 @@ func takePollSnapshot(notBefore time.Time, keepOtherSockets bool) error {
 	start := time.Now()
 	marker := pollSnapshotMarker()
 	windowsFmt := tmuxFmt("#{session_name}", "#{window_activity}", "#{window_index}", "#{window_id}", "#{window_name}")
-	panesFmt := tmuxFmt("#{session_name}", "#{window_activity}", "#{pane_current_command}", "#{pane_dead}", "#{window_index}", "#{pane_index}", "#{pane_title}")
+	panesFmt := listPanesWithActivityFormat
 	clientsFmt := tmuxFmt("#{session_name}", "#{client_control_mode}")
 	args := []string{
 		"list-windows", "-a", "-F", windowsFmt, ";",

@@ -335,8 +335,8 @@ func TestParseListPanesWithActivityOutput(t *testing.T) {
 
 	assert.Equal(t, int64(1700000250), sessions["sess_a"], "session activity should be max across windows")
 	assert.Equal(t, int64(1700000050), sessions["sess_b"])
-	assert.Equal(t, PaneInfo{Title: "✳ Task | with pipe", CurrentCommand: "claude", Dead: false}, panes["sess_a"])
-	assert.Equal(t, PaneInfo{Title: "dead pane", CurrentCommand: "zsh", Dead: true}, panes["sess_b"])
+	assert.Equal(t, PaneInfo{Title: "✳ Task | with pipe", CurrentCommand: "claude", Dead: false, Panes: 2}, panes["sess_a"])
+	assert.Equal(t, PaneInfo{Title: "dead pane", CurrentCommand: "zsh", Dead: true, Panes: 1}, panes["sess_b"])
 	assert.Equal(t, "claude", tools["sess_a"][0])
 }
 
