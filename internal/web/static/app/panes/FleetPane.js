@@ -75,7 +75,7 @@ function RemoteCard({ remote, newest }) {
                   title=${s.path || s.id}>
                   <span class=${`tdot ${s.status}`}/>
                   <span class="tn">${s.title || s.id}</span>
-                  ${s.tool && html`<span class="ttool">${s.tool}</span>`}
+                  ${s.tool && html`<span class="ttool" data-tool=${s.tool}>${s.tool}</span>`}
                 </div>
               `)}
             </div>`}
@@ -118,7 +118,7 @@ function GroupCard({ name, items, onSelect }) {
           <button key=${s.id} class="tile" data-testid="fleet-session-tile" data-session-id=${s.id} onClick=${() => onSelect(s.id)}>
             <span class=${`tdot ${s.status}`}/>
             <span class="tn">${s.title}</span>
-            ${s.tool && html`<span class="ttool">${s.tool}</span>`}
+            ${s.tool && html`<span class="ttool" data-tool=${s.tool}>${s.tool}</span>`}
             <${AnnotationLine} s=${s} class="tile-annot"/>
           </button>
         `)}

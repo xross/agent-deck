@@ -1,0 +1,160 @@
+/* vivid.css — a brighter coat over the dashboard. Loaded after app.css.
+ *
+ * Dark mode gets a lifted, more saturated palette; both modes get tinted
+ * stat tiles, status-tinted group cards and session tiles, and tool badges
+ * in each tool's own colour (as the TUI colours them). Delete the <link> in
+ * index.html to go back to the stock look. */
+
+:root:not([data-theme="light"]):not(.light) {
+  --tn-bg:        #171928;
+  --tn-panel:     #1c1f31;
+  --tn-card:      #262b42;
+  --tn-card-hi:   #303654;
+  --tn-fg:        #c5cdf0;
+  --tn-fg-hi:     #e6eaff;
+  --tn-muted:     #939bc4;
+  --tn-muted-2:   #7780ad;
+  --tn-border:    rgba(140, 150, 210, 0.24);
+  --tn-border-hi: rgba(140, 150, 210, 0.46);
+
+  --tn-blue:    #7fb0ff;
+  --tn-cyan:    #5fe0ff;
+  --tn-green:   #3fe3ae;
+  --tn-lime:    #a8e86a;
+  --tn-yellow:  #ffc34d;
+  --tn-red:     #ff6b8a;
+  --tn-purple:  #c39bff;
+  --tn-orange:  #ff9d5c;
+
+  --panel-2:     #222539;
+  --accent-soft: rgba(127, 176, 255, 0.18);
+  --status-idle: #8a93c9;
+}
+
+/* Tool colours, shared by the sidebar and the fleet tiles. */
+:root {
+  --tool-claude:   var(--tn-orange);
+  --tool-opencode: var(--tn-blue);
+  --tool-codex:    var(--tn-cyan);
+  --tool-gemini:   var(--tn-purple);
+  --tool-other:    var(--tn-lime);
+}
+[data-tool] { --tool-c: var(--tool-other); }
+[data-tool="shell"]      { --tool-c: var(--muted); }
+[data-tool^="claude"]    { --tool-c: var(--tool-claude); }
+[data-tool^="opencode"]  { --tool-c: var(--tool-opencode); }
+[data-tool^="codex"]     { --tool-c: var(--tool-codex); }
+[data-tool^="gemini"]    { --tool-c: var(--tool-gemini); }
+.tile .ttool[data-tool], .sess .tag[data-tool] {
+  color: var(--tool-c);
+  border-color: color-mix(in srgb, var(--tool-c) 45%, transparent);
+  background: color-mix(in srgb, var(--tool-c) 12%, transparent);
+}
+
+/* Stat tiles: each carries its own colour as a wash and a top bar. */
+.fleet-stats .stat { --c: var(--muted); }
+.fleet-stats .stat:nth-child(1), .fleet-stats .stat.tone-ok   { --c: var(--tn-green); }
+.fleet-stats .stat:nth-child(2), .fleet-stats .stat.tone-warn { --c: var(--tn-yellow); }
+.fleet-stats .stat:nth-child(3), .fleet-stats .stat.tone-err  { --c: var(--tn-red); }
+.fleet-stats .stat:nth-child(4)                               { --c: var(--status-idle); }
+.fleet-stats .stat:nth-child(5), .fleet-stats .stat.tone-info { --c: var(--tn-blue); }
+.fleet-stats .stat:nth-child(6)                               { --c: var(--tn-purple); }
+.fleet-stats .stat.tone-muted, .fleet-stats .stat.tone-none   { --c: var(--muted); }
+.fleet-stats .stat {
+  background: linear-gradient(140deg,
+    color-mix(in srgb, var(--c) 20%, var(--panel)) 0%,
+    color-mix(in srgb, var(--c) 5%, var(--panel)) 70%);
+  border-color: color-mix(in srgb, var(--c) 38%, transparent);
+}
+.fleet-stats .stat::after {
+  left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 3px;
+  background: var(--c) !important;
+}
+.fleet-stats .stat .lbl { color: color-mix(in srgb, var(--c) 55%, var(--text-hi)); }
+.fleet-stats .stat .num { color: var(--c) !important; }
+.fleet-stats .stat:nth-child(6) .num { color: var(--tn-purple) !important; }
+
+/* Group cards: a wash of the group's dominant status. */
+.group-card { --c: var(--status-idle); transition: border-color 150ms, transform 150ms; }
+.group-card.running { --c: var(--tn-green); }
+.group-card.waiting { --c: var(--tn-yellow); }
+.group-card.error   { --c: var(--tn-red); }
+.group-card {
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--c) 9%, var(--panel)) 0%, var(--panel) 55%);
+  border-color: color-mix(in srgb, var(--c) 30%, var(--tn-border));
+}
+.group-card::before { width: 3px; background: var(--c) !important; }
+.group-card:hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.gc-head .t { font-size: 13.5px; }
+.gc-head .health .d { background: var(--status-idle); }
+
+/* Session tiles and kanban cards: active ones glow in their status colour. */
+.tile, .kb-card { --c: transparent; }
+.tile:has(> .tdot.running), .kb-card:has(.tdot.running) { --c: var(--tn-green); }
+.tile:has(> .tdot.waiting), .kb-card:has(.tdot.waiting) { --c: var(--tn-yellow); }
+.tile:has(> .tdot.error),   .kb-card:has(.tdot.error)   { --c: var(--tn-red); }
+.tile:has(> .tdot.running), .tile:has(> .tdot.waiting), .tile:has(> .tdot.error),
+.kb-card:has(.tdot.running), .kb-card:has(.tdot.waiting), .kb-card:has(.tdot.error) {
+  background: color-mix(in srgb, var(--c) 11%, var(--card));
+  border-color: color-mix(in srgb, var(--c) 42%, transparent);
+}
+.tile .tdot, .kb-card .tdot, .gc-foot .cn .d { background: var(--status-idle); }
+.tile .tdot.running, .kb-card .tdot.running { background: var(--tn-green); }
+.tile .tdot.waiting, .kb-card .tdot.waiting { background: var(--tn-yellow); }
+.tile .tdot.error,   .kb-card .tdot.error   { background: var(--tn-red); }
+.gc-foot .cn .d.running { background: var(--tn-green); }
+.gc-foot .cn .d.waiting { background: var(--tn-yellow); }
+.gc-foot .cn .d.error   { background: var(--tn-red); }
+.gc-foot .cn:has(.d.running) { color: var(--tn-green); }
+.gc-foot .cn:has(.d.waiting) { color: var(--tn-yellow); }
+.gc-foot .cn:has(.d.error)   { color: var(--tn-red); }
+
+/* Section kickers and sidebar group names pick up the accent. */
+.fleet-section-head .kicker { color: var(--accent); }
+.side-group-head .name { color: color-mix(in srgb, var(--accent) 55%, var(--text-hi)); }
+.fleet-view-toggle button.on { background: var(--accent); color: var(--tn-bg); }
+
+/* Machines: dials and bars run cool-to-hot with load (green, through amber,
+ * to red), and each card carries a wash. machines.css loads later, from the
+ * pane itself, so these rules lead with .machines to outrank it. */
+.machines .machine-card {
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--tn-blue) 10%, var(--panel-2)) 0%, var(--panel-2) 55%);
+  border-color: color-mix(in srgb, var(--tn-blue) 30%, var(--tn-border));
+}
+.machines .machine-eyebrow { color: var(--accent); }
+.machines .machine-link.up {
+  background: color-mix(in srgb, var(--tn-green) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tn-green) 40%, transparent);
+}
+.machines .machine-link.down {
+  background: color-mix(in srgb, var(--tn-yellow) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tn-yellow) 40%, transparent);
+}
+.machines .machine-cpu { --machine-ink: var(--tn-blue); }
+.machines .machine-ram { --machine-ink: var(--tn-purple); }
+.machines .machine-dial, .machines .machine-cpu-bar {
+  --heat: color-mix(in oklch, var(--tn-red) var(--level), var(--tn-green));
+}
+.machines .machine-dial {
+  padding: 9px;
+  background: conic-gradient(var(--heat) var(--level),
+    color-mix(in srgb, var(--heat) 14%, var(--tn-border)) 0);
+  box-shadow: 0 0 22px -6px var(--heat);
+}
+.machines .machine-dial-center { background: color-mix(in srgb, var(--heat) 7%, var(--panel-2)); }
+.machines .machine-dial strong { color: var(--heat); }
+.machines .machine-dial span { color: var(--machine-ink); }
+.machines .machine-load > div {
+  background: color-mix(in srgb, var(--tn-cyan) 8%, transparent);
+  border-color: color-mix(in srgb, var(--tn-cyan) 28%, transparent);
+}
+.machines .machine-load dt { color: color-mix(in srgb, var(--tn-cyan) 60%, var(--text-hi)); }
+.machines .machine-chart polyline { stroke-width: 2; }
+.machines .machine-cpu-bar {
+  height: 4px;
+  background: linear-gradient(to right, var(--heat) var(--level),
+    color-mix(in srgb, var(--heat) 14%, var(--tn-border)) 0);
+}
+.machines .machine-processes h3 { color: var(--accent); }

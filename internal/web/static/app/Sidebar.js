@@ -143,7 +143,7 @@ function SessionItem({ s, sel, rowKey, onSelect, showCols, depth, groupDepth }) 
         <span class="tt">${s.title}</span>
       </div>
       <div class="meta">
-        ${showCols.tool && s.tool && html`<span class="tag">${s.tool}</span>`}
+        ${showCols.tool && s.tool && html`<span class="tag" data-tool=${s.tool}>${s.tool}</span>`}
         ${showCols.cost && s.cost > 0 && html`<span class="cost">$${s.cost.toFixed(2)}</span>`}
         <button class="row-chev" title="Details" onClick=${e => { e.stopPropagation(); setExp(v => !v) }}>
           ${exp ? '▾' : '▸'}
